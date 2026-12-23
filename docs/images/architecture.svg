@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 600" width="1320" height="600" role="img" aria-label="Architecture: browsers and native clients reach a pair of HAProxy load balancers, which spread sessions over two PrivX Cores; the Cores share PostgreSQL and the audit storage and connect to the targets; the optional Carriers, Web Proxies and Extenders register through the load balancer">
+<style>.f{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}.t{font-size:18px;font-weight:700;fill:#e6edf3}.s{font-size:13px;fill:#8b949e}.l{font-size:13px;fill:#8b949e}.h{font-size:14px;fill:#8b949e;letter-spacing:2px}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#1c2430"/></pattern></defs>
+<rect width="1320" height="600" rx="14" fill="#0a0e13"/><rect width="1320" height="600" rx="14" fill="url(#g)"/>
+<rect x="1" y="1" width="1318" height="598" rx="14" fill="none" stroke="#30363d" stroke-width="2"/>
+<rect x="690" y="70" width="240" height="232" rx="12" fill="none" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="6 5"/><text x="710" y="96" class="f l">CORES, ACTIVE-ACTIVE</text>
+<path d="M230 157L357 157" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="294" y="148" text-anchor="middle" class="f l">443</text>
+<path d="M230 215L357 215" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="294" y="206" text-anchor="middle" class="f l">2222, 3389</text>
+<path d="M550 186L687 186" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="618" y="177" text-anchor="middle" class="f l">route cookie</text>
+<path d="M930 104L1077 104" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="1004" y="95" text-anchor="middle" class="f l">5432</text>
+<path d="M930 186L1077 186" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M930 268L1077 268" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M455 420L455 256" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="465" y="343" text-anchor="start" class="f l">443</text>
+<path d="M550 458L707 458" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<text x="628" y="449" text-anchor="middle" class="f l">18080/18443/18444</text>
+<path d="M910 458L1077 458" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="40" y="96" width="190" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="106" width="4" height="56" fill="#56d4dd"/><text x="60" y="131" class="f t">Browser</text><text x="60" y="153" class="f s">UI and API</text>
+<rect x="40" y="200" width="190" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="210" width="4" height="56" fill="#56d4dd"/><text x="60" y="235" class="f t">Native client</text><text x="60" y="257" class="f s">SSH, RDP</text>
+<rect x="360" y="119" width="190" height="134" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="360" y="129" width="4" height="114" fill="#d29922"/><text x="380" y="183" class="f t">Load balancer</text><text x="380" y="205" class="f s">HAProxy x2 + VIP</text>
+<rect x="710" y="110" width="200" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="710" y="120" width="4" height="56" fill="#3fb950"/><text x="730" y="145" class="f t">PrivX Core 01</text><text x="730" y="167" class="f s">nginx + services</text>
+<rect x="710" y="206" width="200" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="710" y="216" width="4" height="56" fill="#3fb950"/><text x="730" y="241" class="f t">PrivX Core 02</text><text x="730" y="263" class="f s">nginx + services</text>
+<rect x="1080" y="70" width="200" height="68" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="1080" y="80" width="4" height="48" fill="#a371f7"/><text x="1100" y="101" class="f t">PostgreSQL</text><text x="1100" y="123" class="f s">TLS verify-full</text>
+<rect x="1080" y="152" width="200" height="68" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="1080" y="162" width="4" height="48" fill="#a371f7"/><text x="1100" y="183" class="f t">Audit storage</text><text x="1100" y="205" class="f s">shared NFS or NAS</text>
+<rect x="1080" y="234" width="200" height="68" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="1080" y="244" width="4" height="48" fill="#56d4dd"/><text x="1100" y="265" class="f t">Targets</text><text x="1100" y="287" class="f s">SSH and RDP hosts</text>
+<rect x="360" y="420" width="190" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="360" y="430" width="4" height="56" fill="#3fb950"/><text x="380" y="455" class="f t">Carrier</text><text x="380" y="477" class="f s">browser in a container</text>
+<rect x="710" y="420" width="200" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="710" y="430" width="4" height="56" fill="#3fb950"/><text x="730" y="455" class="f t">Web Proxy</text><text x="730" y="477" class="f s">policy, secret injection</text>
+<rect x="1080" y="420" width="200" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="1080" y="430" width="4" height="56" fill="#56d4dd"/><text x="1100" y="455" class="f t">Web targets</text><text x="1100" y="477" class="f s">HTTP, HTTPS</text>
+<rect x="40" y="420" width="190" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="430" width="4" height="56" fill="#3fb950"/><text x="60" y="455" class="f t">Extender</text><text x="60" y="477" class="f s">for unreachable networks</text>
+<text x="40" y="50" class="f h">CLIENTS</text>
+<text x="360" y="50" class="f h">ENTRY POINT</text>
+<text x="1080" y="50" class="f h">BEHIND THE CORES</text>
+<text x="40" y="394" class="f h">OPTIONAL MODULES</text>
+<text x="40" y="540" class="f l">Carriers, Web Proxies and Extenders all register with PrivX through the load balancer, on 443.</text>
+<text x="40" y="564" class="f l">Extenders also use 2322. Only the Carriers may reach the Web Proxy ports.</text>
+</svg>

@@ -5,6 +5,8 @@ A from-scratch guide for people who have never installed PrivX. Every step says 
 > Rough time: 2-3 hours for the base path (DB + 2 Cores + LB) on VMs that are already provisioned.
 > Reference version: PrivX **46.0** (released 03/12/2026). Current LTS: 43.2.LTS.2. If you need the LTS, change only `PRIVX_VERSION` in `privx.env` and check the upgrade path with SSH.COM.
 
+![Install order in eleven steps, from privx.env to the go-live checks](docs/images/install-order.svg)
+
 ## 0. What you need before you start
 
 | What | Details |

@@ -36,9 +36,9 @@ An unofficial install kit for **SSH PrivX 46.0 on-premises in high availability*
 | Carrier + Web Proxy (optional) | Web Access | dedicated, separate hosts; at least two pairs sharing a Routing Prefix |
 | Extender (optional) | access to networks the Cores cannot reach | dedicated hosts; at least two sharing a Routing Prefix |
 
-![PrivX on-prem architecture](docs/images/privx_arch.svg)
+![Architecture: clients, load balancer, two PrivX Cores, PostgreSQL, audit storage, targets and the optional modules](docs/images/architecture.svg)
 
-![PrivX main flows](docs/images/privx_flows.svg)
+The install order is drawn in [`QUICKSTART.md`](QUICKSTART.md).
 
 ## Example IP plan (adapt it in `privx.env`)
 
@@ -122,7 +122,8 @@ database/setup-postgresql.md  database details (TLS, pg_hba, replication, backup
 web-access/                   Web Access module (Carrier + Web Proxy) and load balancing
 extender/setup-extender.md    Extender module
 production/                   go-live checklist, firewall matrix, backup/DR, pinning, monitoring, changelog
-docs/images/                  architecture and flow diagrams
+docs/images/                  diagrams: .svg shown here, .drawio editable source (open in draw.io)
+tools/make_diagrams.py        generates both from one description
 ```
 
 ## Validating the repository

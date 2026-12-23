@@ -192,6 +192,43 @@ check_required_docs() {
   done
 }
 
+check_diagrams() {
+  section "Diagrams"
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    warn "python3 not found: diagram check skipped"
+    return
+  fi
+
+  local tmp name ext
+  tmp="$(mktemp -d)"
+  if ! python3 - "$ROOT_DIR" "$tmp" <<'PY'
+import importlib.util, pathlib, sys
+root, tmp = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+spec = importlib.util.spec_from_file_location("make_diagrams", root / "tools" / "make_diagrams.py")
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+for d in mod.DIAGRAMS:
+    (tmp / (d["name"] + ".svg")).write_text(mod.svg(d), encoding="utf-8")
+    (tmp / (d["name"] + ".drawio")).write_text(mod.drawio(d), encoding="utf-8")
+PY
+  then
+    fail "tools/make_diagrams.py failed"
+    rm -rf "$tmp"
+    return
+  fi
+
+  for name in "$tmp"/*; do
+    ext="${name##*/}"
+    if cmp -s "$name" "$ROOT_DIR/docs/images/$ext"; then
+      printf 'OK: docs/images/%s is up to date\n' "$ext"
+    else
+      fail "docs/images/$ext is out of date: run python3 tools/make_diagrams.py"
+    fi
+  done
+  rm -rf "$tmp"
+}
+
 main() {
   check_bash_syntax
   check_script_permissions
@@ -201,6 +238,7 @@ main() {
   check_no_wrong_paths
   check_shellcheck
   check_required_docs
+  check_diagrams
 
   section "Summary"
   if [ "$ERRORS" -gt 0 ]; then

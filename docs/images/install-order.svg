@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="Install order in eleven steps: prepare privx.env, baseline on every node, database, Core 01, Core 02, load balancer, license, CA-signed Core certificates for production, the optional Web Access and Extender modules, and the go-live checks">
+<style>.f{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}.t{font-size:18px;font-weight:700;fill:#e6edf3}.s{font-size:13px;fill:#8b949e}.l{font-size:13px;fill:#8b949e}.h{font-size:14px;fill:#8b949e;letter-spacing:2px}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#1c2430"/></pattern></defs>
+<rect width="1200" height="520" rx="14" fill="#0a0e13"/><rect width="1200" height="520" rx="14" fill="url(#g)"/>
+<rect x="1" y="1" width="1198" height="518" rx="14" fill="none" stroke="#30363d" stroke-width="2"/>
+<path d="M290 118L327 118" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580 118L617 118" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M870 118L907 118" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1035 182L1035 208L165 208L165 227" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M290 268L327 268" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580 268L617 268" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M870 268L907 268" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1035 332L1035 358L165 358L165 377" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M290 418L327 418" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580 418L617 418" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="40" y="80" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="90" width="4" height="56" fill="#56d4dd"/><text x="60" y="115" class="f t">1. privx.env</text><text x="60" y="137" class="f s">workstation, once</text>
+<rect x="330" y="80" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="330" y="90" width="4" height="56" fill="#56d4dd"/><text x="350" y="115" class="f t">2. Baseline</text><text x="350" y="137" class="f s">every node</text>
+<rect x="620" y="80" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="620" y="90" width="4" height="56" fill="#a371f7"/><text x="640" y="115" class="f t">3. Database</text><text x="640" y="137" class="f s">privx-db</text>
+<rect x="910" y="80" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="910" y="90" width="4" height="56" fill="#3fb950"/><text x="930" y="115" class="f t">4. Core 01</text><text x="930" y="137" class="f s">primary</text>
+<rect x="40" y="230" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="240" width="4" height="56" fill="#3fb950"/><text x="60" y="265" class="f t">5. Core 02</text><text x="60" y="287" class="f s">from Core 01 backup</text>
+<rect x="330" y="230" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="330" y="240" width="4" height="56" fill="#d29922"/><text x="350" y="265" class="f t">6. Load balancer</text><text x="350" y="287" class="f s">privx-lb</text>
+<rect x="620" y="230" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="620" y="240" width="4" height="56" fill="#56d4dd"/><text x="640" y="265" class="f t">7. License</text><text x="640" y="287" class="f s">first login</text>
+<rect x="910" y="230" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="910" y="240" width="4" height="56" fill="#d29922"/><text x="930" y="265" class="f t">8. Core certificates</text><text x="930" y="287" class="f s">prod: signed by a CA</text>
+<rect x="40" y="380" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="40" y="390" width="4" height="56" fill="#8b949e"/><text x="60" y="415" class="f t">9. Web Access</text><text x="60" y="437" class="f s">optional</text>
+<rect x="330" y="380" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="330" y="390" width="4" height="56" fill="#8b949e"/><text x="350" y="415" class="f t">10. Extender</text><text x="350" y="437" class="f s">optional</text>
+<rect x="620" y="380" width="250" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/><rect x="620" y="390" width="4" height="56" fill="#d29922"/><text x="640" y="415" class="f t">11. Go-live checks</text><text x="640" y="437" class="f s">prod</text>
+<text x="40" y="50" class="f h">INSTALL ORDER: ONE SCRIPT PER STEP, ALL READING privx.env</text>
+<text x="40" y="178" class="f l">gen-secrets.sh</text>
+<text x="330" y="178" class="f l">00-prepare-node.sh</text>
+<text x="620" y="178" class="f l">10-install-db.sh</text>
+<text x="910" y="178" class="f l">20-install-core.sh --primary</text>
+<text x="40" y="328" class="f l">20-install-core.sh --secondary</text>
+<text x="330" y="328" class="f l">30-install-lb.sh</text>
+<text x="910" y="328" class="f l">60-core-tls-cert.sh</text>
+<text x="40" y="478" class="f l">40-, 41-install-*.sh</text>
+<text x="330" y="478" class="f l">42-install-extender.sh</text>
+<text x="620" y="478" class="f l">GO-LIVE-CHECKLIST.md</text>
+</svg>
