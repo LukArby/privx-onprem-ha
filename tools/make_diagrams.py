@@ -4,199 +4,352 @@ files (the editable source), from one description, so the two never drift apart.
 
     python3 tools/make_diagrams.py
 
-Edit the descriptions below, or open a .drawio file in draw.io for a one-off change
-(then export it as SVG over the .svg of the same name by hand).
+The diagrams of this repository are described at the bottom of the file. In draw.io the
+icons are ordinary images: move them, relabel them, reconnect the lines; then export the
+page as SVG over the .svg of the same name if you want to keep a hand edit.
 """
+import base64
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "images"
-BG, PANEL, LINE, TEXT, MUTED = "#0a0e13", "#161b22", "#30363d", "#e6edf3", "#8b949e"
-GREEN, CYAN, AMBER, VIOLET = "#3fb950", "#56d4dd", "#d29922", "#a371f7"
-FONT = 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace'
 
-# A diagram is a dict: name, size, alt text and four lists.
-#   frames: (id, x, y, w, h, heading)                     a dashed group; can be an edge end
-#   boxes:  (id, x, y, w, h, title, subtitle, accent)     a card with a coloured edge
-#   edges:  (from, to, label, mode)   "h": leaves sideways   "v": leaves from top or bottom
-#   notes:  (x, y, text, kind)        "h" heading, "l" label
-
-ARCH = {
-    "name": "architecture", "w": 1320, "h": 600,
-    "alt": "Architecture: browsers and native clients reach a pair of HAProxy load balancers, "
-           "which spread sessions over two PrivX Cores; the Cores share PostgreSQL and the audit "
-           "storage and connect to the targets; the optional Carriers, Web Proxies and Extenders "
-           "register through the load balancer",
-    "frames": [("cores", 690, 70, 240, 232, "CORES, ACTIVE-ACTIVE")],
-    "boxes": [
-        ("browser", 40, 96, 190, 76, "Browser", "UI and API", CYAN),
-        ("native", 40, 200, 190, 76, "Native client", "SSH, RDP", CYAN),
-        ("lb", 360, 119, 190, 134, "Load balancer", "HAProxy x2 + VIP", AMBER),
-        ("core1", 710, 110, 200, 76, "PrivX Core 01", "nginx + services", GREEN),
-        ("core2", 710, 206, 200, 76, "PrivX Core 02", "nginx + services", GREEN),
-        ("db", 1080, 70, 200, 68, "PostgreSQL", "TLS verify-full", VIOLET),
-        ("audit", 1080, 152, 200, 68, "Audit storage", "shared NFS or NAS", VIOLET),
-        ("targets", 1080, 234, 200, 68, "Targets", "SSH and RDP hosts", CYAN),
-        ("carrier", 360, 420, 190, 76, "Carrier", "browser in a container", GREEN),
-        ("webproxy", 710, 420, 200, 76, "Web Proxy", "policy, secret injection", GREEN),
-        ("web", 1080, 420, 200, 76, "Web targets", "HTTP, HTTPS", CYAN),
-        ("extender", 40, 420, 190, 76, "Extender", "for unreachable networks", GREEN),
-    ],
-    "edges": [
-        ("browser", "lb", "443", "h"),
-        ("native", "lb", "2222, 3389", "h"),
-        ("lb", "cores", "route cookie", "h"),
-        ("cores", "db", "5432", "h"),
-        ("cores", "audit", "", "h"),
-        ("cores", "targets", "", "h"),
-        ("carrier", "lb", "443", "v"),
-        ("carrier", "webproxy", "18080/18443/18444", "h"),
-        ("webproxy", "web", "", "h"),
-    ],
-    "notes": [
-        (40, 50, "CLIENTS", "h"), (360, 50, "ENTRY POINT", "h"), (1080, 50, "BEHIND THE CORES", "h"),
-        (40, 394, "OPTIONAL MODULES", "h"),
-        (40, 540, "Carriers, Web Proxies and Extenders all register with PrivX through the load balancer, on 443.", "l"),
-        (40, 564, "Extenders also use 2322. Only the Carriers may reach the Web Proxy ports.", "l"),
-    ],
-}
-
-_STEPS = [
-    ("1", "privx.env", "workstation, once", CYAN),
-    ("2", "Baseline", "every node", CYAN),
-    ("3", "Database", "privx-db", VIOLET),
-    ("4", "Core 01", "primary", GREEN),
-    ("5", "Core 02", "from Core 01 backup", GREEN),
-    ("6", "Load balancer", "privx-lb", AMBER),
-    ("7", "License", "first login", CYAN),
-    ("8", "Core certificates", "prod: signed by a CA", AMBER),
-    ("9", "Web Access", "optional", MUTED),
-    ("10", "Extender", "optional", MUTED),
-    ("11", "Go-live checks", "prod", AMBER),
-]
-_SCRIPT = ["gen-secrets.sh", "00-prepare-node.sh", "10-install-db.sh", "20-install-core.sh --primary",
-           "20-install-core.sh --secondary", "30-install-lb.sh", "", "60-core-tls-cert.sh",
-           "40-, 41-install-*.sh", "42-install-extender.sh", "GO-LIVE-CHECKLIST.md"]
+# ---- palette (dark, readable on both GitHub themes) --------------------------------
+BG, EDGE, INK, SUB, WIRE = "#0d1117", "#30363d", "#e6edf3", "#9aa5b1", "#c9d1d9"
+BLUE, GREEN, ORANGE, PURPLE, GREY, RED = "#58a6ff", "#3fb950", "#e3a03a", "#b392f0", "#8b949e", "#f85149"
+ZONE = {BLUE: "#0e1a2d", GREEN: "#0e2217", ORANGE: "#261b0b", PURPLE: "#1c1530", GREY: "#141a22", RED: "#2a1214"}
+FONT = 'font-family="Segoe UI,Helvetica,Arial,sans-serif"'
 
 
-def _order():
-    boxes, edges, notes = [], [], [(40, 50, "INSTALL ORDER: ONE SCRIPT PER STEP, ALL READING privx.env", "h")]
-    for i, (n, title, sub, color) in enumerate(_STEPS):
-        row, col = divmod(i, 4)
-        x, y = 40 + col * 290, 80 + row * 150
-        boxes.append((f"s{n}", x, y, 250, 76, f"{n}. {title}", sub, color))
-        if _SCRIPT[i]:
-            notes.append((x, y + 98, _SCRIPT[i], "l"))
-        if i:
-            edges.append((f"s{_STEPS[i - 1][0]}", f"s{n}", "", "h" if col else "wrap"))
-    return {"name": "install-order", "w": 1200, "h": 520,
-            "alt": "Install order in eleven steps: prepare privx.env, baseline on every node, database, "
-                   "Core 01, Core 02, load balancer, license, CA-signed Core certificates for production, "
-                   "the optional Web Access and Extender modules, and the go-live checks",
-            "frames": [], "boxes": boxes, "edges": edges, "notes": notes}
+# ---- icons: each is drawn around (0, 0) inside a box of about 72 x 80 ---------------
+def _server(tint="#22324f"):
+    s = (f'<path d="M-18 -34h48l-6 8h-48z" fill="#34496f" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+         f'<path d="M24 -26l6-8v60l-6 8z" fill="#16213a" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+         f'<rect x="-24" y="-26" width="48" height="60" rx="2" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>')
+    for i in range(3):
+        s += f'<rect x="-17" y="{-18 + i * 11}" width="34" height="6" rx="1.5" fill="{BG}" stroke="{WIRE}" stroke-width="1"/>'
+    return s + '<circle cx="-13" cy="23" r="3" fill="#3fb950"/><circle cx="-3" cy="23" r="3" fill="#e3a03a"/>'
 
 
-DIAGRAMS = [ARCH, _order()]
+def _db(tint="#2b2250"):
+    return (f'<path d="M-26 -21v42a26 9 0 0 0 52 0v-42" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<ellipse cx="0" cy="-21" rx="26" ry="9" fill="#3d3170" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-26 -5a26 9 0 0 0 52 0M-26 10a26 9 0 0 0 52 0" fill="none" stroke="{WIRE}" stroke-width="1.2"/>')
 
 
-def _clamp(v, lo, hi):
-    return max(lo, min(hi, v))
+def _storage(tint="#1d3346"):
+    s = ""
+    for i in range(3):
+        y = -30 + i * 21
+        s += (f'<rect x="-30" y="{y}" width="60" height="17" rx="3" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+              f'<circle cx="20" cy="{y + 8.5}" r="2.6" fill="#3fb950"/>'
+              f'<path d="M-22 {y + 8.5}h26" stroke="{WIRE}" stroke-width="1.2"/>')
+    return s
 
 
-def _route(a, b, mode):
-    """Points of an orthogonal path between two rectangles (x, y, w, h), and the label spot."""
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    if mode == "wrap":                               # end of a row to the start of the next
-        x1, y1, x2, y2 = ax + aw / 2, ay + ah, bx + bw / 2, by
-        mid = y2 - 22
-        return [(x1, y1 + 26), (x1, mid), (x2, mid), (x2, y2 - 3)], None
-    if mode == "v":
-        up = by < ay
-        x1 = ax + aw / 2
-        y1, y2 = (ay, by + bh + 3) if up else (ay + ah, by - 3)
-        return [(x1, y1), (x1, y2)], (x1 + 10, (y1 + y2) / 2 + 5, "start")
-    right = bx > ax
-    x1, x2 = (ax + aw, bx - 3) if right else (ax, bx + bw + 3)
-    y2 = by + bh / 2
-    y1 = _clamp(y2, ay + 15, ay + ah - 15)
-    y2 = _clamp(y1, by + 15, by + bh - 15)
-    if y1 == y2:
-        return [(x1, y1), (x2, y2)], ((x1 + x2) / 2, y1 - 9, "middle")
-    mx = (x1 + x2) / 2
-    return [(x1, y1), (mx, y1), (mx, y2), (x2, y2)], ((x1 + mx) / 2 + 4, y1 - 9, "middle")
+def _pc(tint="#22324f"):
+    return (f'<rect x="-30" y="-30" width="60" height="40" rx="3" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<rect x="-24" y="-24" width="48" height="28" fill="{BG}" stroke="{WIRE}" stroke-width="1"/>'
+            f'<path d="M-17 -15h22M-17 -8h14" stroke="{BLUE}" stroke-width="2" stroke-linecap="round"/>'
+            f'<path d="M-8 10h16l3 12h-22z" fill="#34496f" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+            f'<rect x="-22" y="22" width="44" height="6" rx="2" fill="#34496f" stroke="{WIRE}" stroke-width="1.5"/>')
 
+
+def _lb(tint="#4a3410"):
+    return (f'<rect x="-32" y="-32" width="64" height="64" rx="10" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-20 0h14M-6 0l18-15M-6 0h20M-6 0l18 15" fill="none" stroke="{ORANGE}" stroke-width="2.4" stroke-linecap="round"/>'
+            f'<path d="M10 -19l6 2-4 5M10 -4l6 4-6 4M12 12l4 5-6 2" fill="none" stroke="{ORANGE}" stroke-width="2.2" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def _globe(tint="#143322"):
+    return (f'<circle cx="0" cy="0" r="30" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<ellipse cx="0" cy="0" rx="13" ry="30" fill="none" stroke="{WIRE}" stroke-width="1.2"/>'
+            f'<path d="M-30 0h60M-26 -15h52M-26 15h52" stroke="{WIRE}" stroke-width="1.2" fill="none"/>')
+
+
+def _doc(tint="#22324f"):
+    return (f'<path d="M-22 -32h30l14 14v50h-44z" fill="{tint}" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+            f'<path d="M8 -32v14h14" fill="#34496f" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+            f'<path d="M-13 -6h26M-13 5h26M-13 16h17" stroke="{WIRE}" stroke-width="2" stroke-linecap="round"/>')
+
+
+def _wall(tint="#4a1f1c"):
+    s = f'<rect x="-32" y="-26" width="64" height="52" rx="3" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+    s += f'<path d="M-32 -9h64M-32 8h64M-10 -26v17M12 -26v17M-22 -9v17M0 -9v17M22 -9v17M-10 8v18M12 8v18" stroke="{WIRE}" stroke-width="1.2"/>'
+    return s
+
+
+def _chip(tint="#143322"):
+    s = f'<rect x="-22" y="-22" width="44" height="44" rx="4" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+    s += f'<rect x="-10" y="-10" width="20" height="20" rx="2" fill="{BG}" stroke="{GREEN}" stroke-width="1.5"/>'
+    for k in (-12, 0, 12):
+        s += (f'<path d="M{k} -22v-9M{k} 22v9M-22 {k}h-9M22 {k}h9" stroke="{WIRE}" stroke-width="2" stroke-linecap="round"/>')
+    return s
+
+
+def _cube(tint="#12314a"):
+    return (f'<path d="M0 -32l28 14v34l-28 16l-28-16v-34z" fill="{tint}" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+            f'<path d="M-28 -18l28 14l28-14M0 -4v36" fill="none" stroke="{WIRE}" stroke-width="1.5" stroke-linejoin="round"/>'
+            f'<path d="M-14 -25l28 14" stroke="{BLUE}" stroke-width="2"/>')
+
+
+def _git(tint="#4a2412"):
+    return (f'<rect x="-23" y="-23" width="46" height="46" rx="7" transform="rotate(45)" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-8 -14v28M-8 -4c0 8 16 2 16 10" fill="none" stroke="{ORANGE}" stroke-width="2.4" stroke-linecap="round"/>'
+            f'<circle cx="-8" cy="-14" r="4.5" fill="{ORANGE}"/><circle cx="-8" cy="14" r="4.5" fill="{ORANGE}"/>'
+            f'<circle cx="8" cy="8" r="4.5" fill="{ORANGE}"/>')
+
+
+def _gear(tint="#22324f"):
+    s = ""
+    for a in range(0, 360, 45):
+        s += f'<rect x="-6" y="-33" width="12" height="14" rx="2" transform="rotate({a})" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+    return s + (f'<circle cx="0" cy="0" r="23" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+                f'<circle cx="0" cy="0" r="9" fill="{BG}" stroke="{BLUE}" stroke-width="2"/>')
+
+
+def _safe(tint="#2b2250"):
+    return (f'<rect x="-28" y="-28" width="56" height="54" rx="5" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<rect x="-20" y="-20" width="40" height="38" rx="3" fill="{BG}" stroke="{WIRE}" stroke-width="1.2"/>'
+            f'<circle cx="0" cy="-1" r="10" fill="none" stroke="{PURPLE}" stroke-width="2.2"/>'
+            f'<path d="M0 -11v-4M0 9v4M-10 -1h-4M10 -1h4" stroke="{PURPLE}" stroke-width="2.2" stroke-linecap="round"/>'
+            f'<path d="M-18 26v6M18 26v6" stroke="{WIRE}" stroke-width="3" stroke-linecap="round"/>')
+
+
+def _ok(tint="#143322"):
+    return (f'<circle cx="0" cy="0" r="30" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-14 1l10 10l18-22" fill="none" stroke="{GREEN}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def _undo(tint="#3a1518"):
+    return (f'<circle cx="0" cy="0" r="30" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-13 -4a15 15 0 1 1 3 14" fill="none" stroke="{RED}" stroke-width="4.5" stroke-linecap="round"/>'
+            f'<path d="M-20 -14l6 12l12-6" fill="none" stroke="{RED}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def _pulse(tint="#3d2c0c"):
+    return (f'<rect x="-32" y="-26" width="64" height="52" rx="8" fill="{tint}" stroke="{WIRE}" stroke-width="1.5"/>'
+            f'<path d="M-24 2h10l6-15l9 28l7-19l4 6h12" fill="none" stroke="{ORANGE}" stroke-width="3" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+ICONS = {"server": _server, "db": _db, "storage": _storage, "pc": _pc, "lb": _lb, "globe": _globe, "doc": _doc,
+         "wall": _wall, "chip": _chip, "cube": _cube, "git": _git, "gear": _gear, "safe": _safe, "ok": _ok,
+         "undo": _undo, "pulse": _pulse}
+
+
+def _icon(kind, tint):
+    return ICONS[kind](tint) if tint else ICONS[kind]()
+
+
+# ---- a diagram ------------------------------------------------------------------------
+# zones: (id, x, y, w, h, title, colour, dashed)
+# nodes: (id, icon, cx, cy, name, subtitle, tint or None, badge or None)
+# links: dict(pts=[(x, y), ...], color=..., text="", dash=False, at=(x, y) or None, a=id, b=id)
+#        a and b name the nodes or zones the line joins: draw.io uses them to keep it attached
+# legend: (x, y, [(colour, text), ...]) or None
+# notes: (x, y, text, size, colour)
 
 def svg(d):
     w, h = d["w"], d["h"]
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
-         f'aria-label="{escape(d["alt"])}">',
-         f"<style>.f{{font-family:{FONT}}}"
-         f".t{{font-size:18px;font-weight:700;fill:{TEXT}}}.s{{font-size:13px;fill:{MUTED}}}"
-         f".l{{font-size:13px;fill:{MUTED}}}.h{{font-size:14px;fill:{MUTED};letter-spacing:2px}}</style>",
-         '<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">'
-         f'<path d="M0 0L10 5L0 10z" fill="{MUTED}"/></marker>'
-         '<pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse">'
-         '<circle cx="1" cy="1" r="1" fill="#1c2430"/></pattern></defs>',
-         f'<rect width="{w}" height="{h}" rx="14" fill="{BG}"/><rect width="{w}" height="{h}" rx="14" fill="url(#g)"/>',
-         f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="14" fill="none" stroke="{LINE}" stroke-width="2"/>']
-    pos = {b[0]: b[1:5] for b in d["boxes"]}
-    pos.update({f[0]: f[1:5] for f in d["frames"]})
-    for _, x, y, fw, fh, heading in d["frames"]:
-        o.append(f'<rect x="{x}" y="{y}" width="{fw}" height="{fh}" rx="12" fill="none" stroke="{MUTED}" '
-                 f'stroke-width="1.5" stroke-dasharray="6 5"/>'
-                 f'<text x="{x + 20}" y="{y + 26}" class="f l">{escape(heading)}</text>')
-    for a, b, label, mode in d["edges"]:
-        pts, spot = _route(pos[a], pos[b], mode)
-        path = "M" + "L".join(f"{x:.0f} {y:.0f}" for x, y in pts)
-        o.append(f'<path d="{path}" fill="none" stroke="{MUTED}" stroke-width="2" marker-end="url(#a)"/>')
-        if label and spot:
-            o.append(f'<text x="{spot[0]:.0f}" y="{spot[1]:.0f}" text-anchor="{spot[2]}" class="f l">{escape(label)}</text>')
-    for _, x, y, bw, bh, title, sub, color in d["boxes"]:
-        o.append(f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="10" fill="{PANEL}" stroke="{LINE}" stroke-width="2"/>'
-                 f'<rect x="{x}" y="{y + 10}" width="4" height="{bh - 20}" fill="{color}"/>'
-                 f'<text x="{x + 20}" y="{y + bh / 2 - 3:.0f}" class="f t">{escape(title)}</text>'
-                 f'<text x="{x + 20}" y="{y + bh / 2 + 19:.0f}" class="f s">{escape(sub)}</text>')
-    for x, y, text, kind in d["notes"]:
-        o.append(f'<text x="{x}" y="{y}" class="f {kind}">{escape(text)}</text>')
+         f'aria-label="{escape(d["alt"])}">', "<defs>"]
+    for c in sorted({k["color"] for k in d["links"]}):
+        o.append(f'<marker id="m{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+                 f'orient="auto"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>')
+    o.append("</defs>")
+    o.append(f'<rect width="{w}" height="{h}" rx="14" fill="{BG}" stroke="{EDGE}" stroke-width="2"/>')
+    o.append(f'<text x="30" y="42" {FONT} font-size="21" font-weight="700" fill="{INK}">{escape(d["title"])}</text>')
+    for _, x, y, zw, zh, title, color, dashed in d["zones"]:
+        dash = ' stroke-dasharray="7 5"' if dashed else ""
+        fill = BG if dashed else ZONE[color]
+        o.append(f'<rect x="{x}" y="{y}" width="{zw}" height="{zh}" rx="12" fill="{fill}" stroke="{color}" stroke-width="1.5"{dash}/>'
+                 f'<text x="{x + 16}" y="{y + 26}" {FONT} font-size="14" font-weight="700" fill="{color}">{escape(title)}</text>')
+    labels = []
+    for k in d["links"]:
+        pts, c = k["pts"], k["color"]
+        dash = ' stroke-dasharray="6 5"' if k.get("dash") else ""
+        o.append(f'<path d="M{"L".join(f"{x} {y}" for x, y in pts)}" fill="none" stroke="{c}" stroke-width="2.2"{dash} '
+                 f'marker-end="url(#m{c[1:]})"/>')
+        if k.get("text"):
+            tx, ty = k.get("at") or ((pts[0][0] + pts[-1][0]) / 2, (pts[0][1] + pts[-1][1]) / 2 - 8)
+            wd = len(k["text"]) * 7 + 14
+            labels.append(f'<rect x="{tx - wd / 2:.0f}" y="{ty - 14:.0f}" width="{wd:.0f}" height="19" rx="4" fill="{BG}" opacity=".92"/>'
+                          f'<text x="{tx:.0f}" y="{ty:.0f}" text-anchor="middle" {FONT} font-size="12.5" font-weight="600" '
+                          f'fill="{c}">{escape(k["text"])}</text>')
+    o += labels
+    for _, kind, cx, cy, name, sub, tint, badge in d["nodes"]:
+        o.append(f'<g transform="translate({cx} {cy})">{_icon(kind, tint)}</g>')
+        if badge:
+            o.append(f'<circle cx="{cx - 34}" cy="{cy - 30}" r="13" fill="{BLUE}"/>'
+                     f'<text x="{cx - 34}" y="{cy - 25}" text-anchor="middle" {FONT} font-size="13" font-weight="700" fill="{BG}">{badge}</text>')
+        o.append(f'<text x="{cx}" y="{cy + 54}" text-anchor="middle" {FONT} font-size="15" font-weight="700" fill="{INK}">{escape(name)}</text>'
+                 f'<text x="{cx}" y="{cy + 72}" text-anchor="middle" {FONT} font-size="12.5" fill="{SUB}">{escape(sub)}</text>')
+    if d.get("legend"):
+        lx, ly, rows = d["legend"]
+        for i, (c, t) in enumerate(rows):
+            o.append(f'<path d="M{lx} {ly + i * 21}h26" stroke="{c}" stroke-width="3"/>'
+                     f'<text x="{lx + 34}" y="{ly + i * 21 + 4}" {FONT} font-size="12.5" fill="{INK}">{escape(t)}</text>')
+    for x, y, text, size, color in d.get("notes", []):
+        o.append(f'<text x="{x}" y="{y}" {FONT} font-size="{size}" fill="{color}">{escape(text)}</text>')
     o.append("</svg>")
     return "\n".join(o) + "\n"
 
 
 def drawio(d):
-    def cell(cid, value, style, x, y, bw, bh):
-        return (f'<mxCell id="{cid}" value="{escape(value, {chr(34): "&quot;"})}" style="{style}" vertex="1" parent="1">'
-                f'<mxGeometry x="{x}" y="{y}" width="{bw}" height="{bh}" as="geometry"/></mxCell>')
+    q = {chr(34): "&quot;"}
 
-    cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
-    for fid, x, y, fw, fh, heading in d["frames"]:
-        cells.append(cell(fid, heading,
-                          f"rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor={MUTED};dashed=1;"
-                          f"fontColor={MUTED};fontFamily=Courier New;fontSize=11;verticalAlign=top;align=left;"
-                          "spacingLeft=14;spacingTop=6;arcSize=6;", x, y, fw, fh))
-    for bid, x, y, bw, bh, title, sub, color in d["boxes"]:
-        cells.append(cell(bid, f'<b>{title}</b><br><font color="{MUTED}" style="font-size:11px">{sub}</font>',
-                          f"rounded=1;whiteSpace=wrap;html=1;fillColor={PANEL};strokeColor={color};strokeWidth=2;"
-                          f"fontColor={TEXT};fontFamily=Courier New;fontSize=14;align=left;spacingLeft=14;arcSize=12;",
-                          x, y, bw, bh))
-    for i, (x, y, text, kind) in enumerate(d["notes"]):
-        cells.append(cell(f"n{i}", text,
-                          "text;html=1;strokeColor=none;fillColor=none;fontFamily=Courier New;verticalAlign=middle;"
-                          f"fontColor={MUTED};fontSize=11;align=left;", x, y - 16, min(d["w"] - x - 20, 1100), 22))
-    for i, (a, b, label, _) in enumerate(d["edges"]):
-        cells.append(f'<mxCell id="e{i}" value="{escape(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;'
-                     f"strokeColor={MUTED};strokeWidth=2;fontColor={MUTED};fontFamily=Courier New;fontSize=11;"
-                     f'labelBackgroundColor={BG};endArrow=block;" edge="1" parent="1" source="{a}" target="{b}">'
-                     '<mxGeometry relative="1" as="geometry"/></mxCell>')
+    def cell(cid, value, style, x, y, cw, ch):
+        return (f'<mxCell id="{cid}" value="{escape(value, q)}" style="{style}" vertex="1" parent="1">'
+                f'<mxGeometry x="{x:.0f}" y="{y:.0f}" width="{cw:.0f}" height="{ch:.0f}" as="geometry"/></mxCell>')
+
+    text = "text;html=1;strokeColor=none;fillColor=none;fontFamily=Helvetica;whiteSpace=wrap;verticalAlign=middle;"
+    cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>',
+             cell("title", f'<b>{d["title"]}</b>', text + f"fontColor={INK};fontSize=20;align=left;", 30, 18, d["w"] - 60, 34)]
+    for zid, x, y, zw, zh, title, color, dashed in d["zones"]:
+        cells.append(cell(zid, f"<b>{title}</b>",
+                          f"rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor={BG if dashed else ZONE[color]};"
+                          f"strokeColor={color};strokeWidth=1.5;dashed={1 if dashed else 0};fontColor={color};fontSize=13;"
+                          "fontFamily=Helvetica;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;", x, y, zw, zh))
+    for nid, kind, cx, cy, name, sub, tint, badge in d["nodes"]:
+        art = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -44 80 88" width="80" height="88">'
+               f"{_icon(kind, tint)}</svg>")
+        b64 = base64.b64encode(art.encode()).decode()
+        label = f'<b>{(badge + ". ") if badge else ""}{name}</b><br><font color="{SUB}" style="font-size:11px">{sub}</font>'
+        cells.append(cell(nid, label,
+                          "shape=image;html=1;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;"
+                          f"labelBackgroundColor=none;fontColor={INK};fontSize=14;fontFamily=Helvetica;"
+                          f"image=data:image/svg+xml,{b64};", cx - 40, cy - 44, 80, 88))
+    for i, k in enumerate(d["links"]):
+        pts = k["pts"]
+        ends = "".join(f' {side}="{k[key]}"' for side, key in (("source", "a"), ("target", "b")) if k.get(key))
+        geo = ""
+        if not k.get("a"):
+            geo += f'<mxPoint x="{pts[0][0]}" y="{pts[0][1]}" as="sourcePoint"/>'
+        if not k.get("b"):
+            geo += f'<mxPoint x="{pts[-1][0]}" y="{pts[-1][1]}" as="targetPoint"/>'
+        if len(pts) > 2:
+            geo += '<Array as="points">' + "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in pts[1:-1]) + "</Array>"
+        cells.append(f'<mxCell id="l{i}" value="{escape(k.get("text", ""), q)}" style="endArrow=block;html=1;rounded=0;'
+                     f'strokeColor={k["color"]};strokeWidth=2;dashed={1 if k.get("dash") else 0};fontColor={k["color"]};'
+                     f'fontSize=12;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor={BG};" edge="1" parent="1"{ends}>'
+                     f'<mxGeometry relative="1" as="geometry">{geo}</mxGeometry></mxCell>')
+    if d.get("legend"):
+        lx, ly, rows = d["legend"]
+        for i, (c, t) in enumerate(rows):
+            cells.append(cell(f"g{i}", f'<font color="{c}">&#9644;&#9644;</font>&nbsp; {t}',
+                              text + f"fontColor={INK};fontSize=12;align=left;", lx, ly + i * 21 - 11, 190, 20))
+    for i, (x, y, t, size, color) in enumerate(d.get("notes", [])):
+        cells.append(cell(f"n{i}", t, text + f"fontColor={color};fontSize={size - 1:.0f};align=left;",
+                          x, y - 15, d["w"] - x - 30, 22))
     return (f'<mxfile host="app.diagrams.net"><diagram name="{d["name"]}" id="{d["name"]}">'
-            f'<mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" page="1" pageWidth="{d["w"]}" '
+            f'<mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" page="1" pageWidth="{d["w"]}" '
             f'pageHeight="{d["h"]}" background="{BG}"><root>' + "".join(cells) +
             "</root></mxGraphModel></diagram></mxfile>\n")
 
 
-if __name__ == "__main__":
+def write_all(diagrams):
     OUT.mkdir(parents=True, exist_ok=True)
-    for d in DIAGRAMS:
+    for d in diagrams:
         (OUT / f'{d["name"]}.svg').write_text(svg(d), encoding="utf-8")
         (OUT / f'{d["name"]}.drawio').write_text(drawio(d), encoding="utf-8")
         print("written:", d["name"])
+
+
+# ---- the diagrams of this repository -------------------------------------------------
+def L(pts, color, text="", dash=False, at=None, a=None, b=None):
+    return dict(pts=pts, color=color, text=text, dash=dash, at=at, a=a, b=b)
+
+
+OPT = "#3d2c0c"      # tint of the optional modules
+TGT = "#143322"      # tint of the targets
+
+ARCH = {
+    "name": "architecture", "w": 1320, "h": 740,
+    "title": "PrivX 46 on-premises, high availability",
+    "alt": "Architecture: browsers and native clients reach a pair of HAProxy load balancers, which spread "
+           "sessions over two PrivX Cores; the Cores share PostgreSQL and the audit storage and connect to the "
+           "targets; the optional Extenders, Carriers and Web Proxies register through the load balancer",
+    "zones": [
+        ("z_clients", 30, 64, 220, 646, "Clients", GREY, False),
+        ("z_privx", 280, 64, 730, 470, "PrivX", BLUE, False),
+        ("z_targets", 1040, 64, 250, 646, "Targets", GREEN, False),
+        ("z_opt", 280, 550, 730, 160, "Optional modules", ORANGE, False),
+        ("z_cores", 540, 110, 170, 400, "Cores, active-active", BLUE, True),
+    ],
+    "nodes": [
+        ("browser", "pc", 140, 190, "Browser", "UI and API", None, None),
+        ("native", "pc", 140, 370, "Native client", "SSH, RDP", None, None),
+        ("lb", "lb", 390, 282, "Load balancer", "HAProxy x2 + VIP", None, None),
+        ("core1", "server", 625, 195, "PrivX Core 01", "nginx + services", None, None),
+        ("core2", "server", 625, 385, "PrivX Core 02", "nginx + services", None, None),
+        ("db", "db", 868, 190, "PostgreSQL", "TLS verify-full", None, None),
+        ("audit", "storage", 868, 400, "Audit storage", "shared NFS or NAS", None, None),
+        ("hosts", "server", 1165, 295, "SSH and RDP hosts", "reached by the Cores", TGT, None),
+        ("isolated", "server", 1165, 460, "Isolated hosts", "through an Extender", TGT, None),
+        ("web", "globe", 1165, 622, "Web applications", "through Web Access", None, None),
+        ("extender", "server", 390, 622, "Extender", "for isolated networks", OPT, None),
+        ("carrier", "server", 620, 622, "Carrier", "browser in a container", OPT, None),
+        ("webproxy", "server", 850, 622, "Web Proxy", "policy, secrets", OPT, None),
+    ],
+    "links": [
+        L([(175, 190), (350, 265)], BLUE, "443  UI, API", a="browser", b="lb"),
+        L([(175, 370), (350, 300)], GREEN, "2222, 3389", a="native", b="lb"),
+        L([(428, 282), (540, 282)], BLUE, "route cookie", at=(484, 268), a="lb", b="z_cores"),
+        L([(710, 190), (836, 190)], PURPLE, "5432 TLS", a="z_cores", b="db"),
+        L([(710, 400), (832, 400)], PURPLE, "NFS", a="z_cores", b="audit"),
+        L([(710, 295), (1130, 295)], GREEN, "SSH, RDP to the targets", at=(920, 287), a="z_cores", b="hosts"),
+        L([(375, 590), (375, 358)], ORANGE, "2322", at=(375, 545)),
+        L([(590, 590), (412, 358)], ORANGE, "443", at=(520, 490)),
+        L([(658, 622), (815, 622)], ORANGE, "18080 / 18443 / 18444", at=(736, 606), a="carrier", b="webproxy"),
+        L([(885, 622), (1134, 622)], ORANGE, "HTTP, HTTPS", at=(1050, 606), a="webproxy", b="web"),
+    ],
+    "legend": (48, 610, [(BLUE, "UI and API"), (GREEN, "SSH / RDP sessions"), (ORANGE, "optional modules"),
+                         (PURPLE, "data the Cores share")]),
+}
+
+_STEPS = [
+    ("doc", "privx.env", "gen-secrets.sh", None),
+    ("server", "Baseline, every node", "00-prepare-node.sh", None),
+    ("db", "Database", "10-install-db.sh", None),
+    ("server", "Core 01", "20-install-core.sh --primary", None),
+    ("server", "Core 02", "20-install-core.sh --secondary", None),
+    ("lb", "Load balancer", "30-install-lb.sh", None),
+    ("pc", "License, first login", "in the PrivX UI", None),
+    ("doc", "Core certificates", "60-core-tls-cert.sh (prod)", None),
+    ("server", "Web Access", "40-, 41-install-*.sh (optional)", OPT),
+    ("server", "Extender", "42-install-extender.sh (optional)", OPT),
+    ("ok", "Go-live checks", "GO-LIVE-CHECKLIST.md (prod)", None),
+]
+
+
+def _order():
+    nodes, links = [], []
+    xs = [150, 400, 650, 900, 1150]
+    for i, (kind, name, sub, tint) in enumerate(_STEPS):
+        row, col = divmod(i, 5)
+        cx, cy = xs[col if row % 2 == 0 else 4 - col], 150 + row * 190      # rows snake left-right-left
+        nodes.append((f"s{i + 1}", kind, cx, cy, name, sub, tint, str(i + 1)))
+        if i:
+            px, py = nodes[i - 1][2], nodes[i - 1][3]
+            if py == cy:
+                sign = 1 if cx > px else -1
+                links.append(L([(px + 50 * sign, py), (cx - 50 * sign, cy)], BLUE, a=f"s{i}", b=f"s{i + 1}"))
+            else:
+                links.append(L([(px, py + 84), (cx, cy - 46)], BLUE))
+    return {"name": "install-order", "w": 1320, "h": 660, "title": "Install order: one script per step, all reading privx.env",
+            "alt": "Install order in eleven steps: prepare privx.env, baseline on every node, database, Core 01, "
+                   "Core 02, load balancer, license, CA-signed Core certificates for production, the optional "
+                   "Web Access and Extender modules, and the go-live checks",
+            "zones": [("z1", 30, 64, 1260, 180, "Base path", BLUE, False),
+                      ("z2", 30, 254, 1260, 180, "Service up, then production hardening and the optional modules", ORANGE, False),
+                      ("z3", 30, 444, 1260, 186, "Go-live", GREEN, False)],
+            "nodes": nodes, "links": links, "legend": None}
+
+
+DIAGRAMS = [ARCH, _order()]
+
+
+if __name__ == "__main__":
+    write_all(DIAGRAMS)
