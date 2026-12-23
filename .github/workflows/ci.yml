@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ShellCheck, HAProxy and OpenSSL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck haproxy openssl
+
+      - name: Repository gate
+        run: scripts/validate-docs.sh
+
+      - name: ShellCheck
+        run: shellcheck -S warning -e SC1091 scripts/*.sh scripts/lib/*.sh
+
+      - name: HAProxy syntax on the rendered template
+        run: |
+          # CI render of the template: hostnames -> 127.0.0.1 (no writable /etc/hosts),
+          # certificates in the workspace, RHEL-only cipher profile replaced, and
+          # chroot/pidfile/stats socket removed because they need root (irrelevant to -c).
+          mkdir -p ci-certs
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj "/CN=privx-lb" \
+            -keyout ci-certs/lb.key -out ci-certs/lb.crt 2>/dev/null
+          cat ci-certs/lb.crt ci-certs/lb.key > ci-certs/privx-lb.pem
+          cp ci-certs/lb.crt ci-certs/privx-core-ca.pem
+          sed -e 's|__PRIVX_VERSION__|46.0|g' \
+              -e 's|__PRIVX_FQDN__|privx-lab.local|g' \
+              -e 's|__CORE_01_HOST__|127.0.0.1|g' \
+              -e 's|__CORE_02_HOST__|127.0.0.1|g' \
+              -e "s|__LB_CERT_PEM__|$PWD/ci-certs/privx-lb.pem|g" \
+              -e "s|__CORE_CA_PEM__|$PWD/ci-certs/privx-core-ca.pem|g" \
+              -e 's|PROFILE=SYSTEM|ECDHE+AESGCM:ECDHE+CHACHA20|g' \
+              -e '/^[[:space:]]*chroot /d' \
+              -e '/^[[:space:]]*pidfile /d' \
+              -e '/^[[:space:]]*stats socket /d' \
+              load-balancer/haproxy-production.cfg.template > ci-rendered.cfg
+          haproxy -c -f ci-rendered.cfg
+          haproxy -c -f ci-rendered.cfg -dW

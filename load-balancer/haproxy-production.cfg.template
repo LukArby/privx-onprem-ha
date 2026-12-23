@@ -1,0 +1,221 @@
+# HAProxy for PrivX __PRIVX_VERSION__ on-prem HA - production baseline (TEMPLATE)
+#
+# This file is rendered by scripts/30-install-lb.sh, which replaces the
+# <NAME> placeholders (double underscore) with the values in privx.env. The result is /etc/haproxy/haproxy.cfg.
+# An example already rendered with the lab values is load-balancer/haproxy-production.cfg.
+#
+# Derived from the official SSH.COM example (tested by SSH.COM on Rocky 9.5 + HAProxy 3.4):
+#   https://privx.docs.ssh.com/v46/docs/deployment/high-availability-deployment/example-haproxy-configuration
+# Differences from the official example, all towards "production":
+#   - backend 443 with "verify required" + CA (official: verify none, not recommended in prod)
+#   - Core certificate hostname check = public FQDN (SAN set by postinstall.sh)
+#   - 1h timeout on native TCP traffic (SSH/RDP) and websocket tunnels (official: 1m)
+#   - TLS >= 1.2 on the frontend (the official one uses TLSv1.3: raise it if all clients support it)
+#   - TCP keepalive, stats socket with admin level, no-tlsv1.0/1.1
+#
+# Required files:
+#   __LB_CERT_PEM__     -> LB certificate + chain + private key (a single PEM)
+#   __CORE_CA_PEM__     -> CA that signs the Cores' nginx certificates
+#                          (or the two nginx.crt files concatenated if CORE_TLS_TRUST_MODE=pin)
+#
+# Known limitation (official docs): with native SSH/RDP clients the PrivX audit records
+# the load balancer's IP, not the client's.
+
+#---------------------------------------------------------------------
+# Global
+#---------------------------------------------------------------------
+global
+    log /dev/log local0
+    chroot /var/lib/haproxy
+    pidfile /run/haproxy.pid
+    maxconn 4000
+    user haproxy
+    group haproxy
+    daemon
+    # stats socket outside /run (tmpfs, not recreated by the service at reboot)
+    stats socket /var/lib/haproxy/stats mode 660 level admin expose-fd listeners
+    # system crypto-policies (RHEL/Rocky)
+    ssl-default-bind-ciphers PROFILE=SYSTEM
+    ssl-default-server-ciphers PROFILE=SYSTEM
+    ssl-default-bind-options ssl-min-ver TLSv1.2
+    ssl-default-server-options ssl-min-ver TLSv1.2
+
+#---------------------------------------------------------------------
+# Defaults
+#---------------------------------------------------------------------
+defaults
+    log global
+    option dontlognull
+    option redispatch
+    retries 3
+    timeout http-request 10s
+    timeout queue 1m
+    timeout connect 10s
+    timeout client 1m
+    timeout server 1m
+    timeout http-keep-alive 10s
+    timeout check 10s
+    maxconn 3000
+
+#---------------------------------------------------------------------
+# HTTP 80: do NOT redirect blindly. PrivX also serves over HTTP the CRLs for
+# Windows smart-card authentication; the Core does the HTTP->HTTPS redirect.
+#---------------------------------------------------------------------
+frontend privx_http
+    bind *:80
+    mode http
+    option httplog
+    option http-server-close
+    option forwardfor except 127.0.0.0/8
+    default_backend privx_http_nodes
+
+#---------------------------------------------------------------------
+# HTTPS 443: MUST be "mode http" with an affinity cookie and round-robin
+# when there are Extenders/Carriers/Web Proxies and more than one Core.
+#---------------------------------------------------------------------
+frontend privx_https
+    bind *:443 ssl crt __LB_CERT_PEM__ ssl-min-ver TLSv1.2
+    mode http
+    option httplog
+    option http-server-close
+    option forwardfor except 127.0.0.0/8
+    default_backend privx_https_nodes
+
+#---------------------------------------------------------------------
+# Native traffic and components: "mode tcp" is mandatory
+#---------------------------------------------------------------------
+frontend privx_native_ssh
+    bind *:2222
+    mode tcp
+    option tcplog
+    option tcpka
+    timeout client 1h
+    default_backend privx_native_ssh_nodes
+
+frontend privx_native_rdp
+    bind *:3389
+    mode tcp
+    option tcplog
+    option tcpka
+    timeout client 1h
+    default_backend privx_native_rdp_nodes
+
+frontend privx_native_ssh_proxy
+    bind *:1080
+    mode tcp
+    option tcplog
+    option tcpka
+    timeout client 1h
+    default_backend privx_native_ssh_proxy_nodes
+
+frontend privx_extender_service
+    bind *:2322
+    mode tcp
+    option tcplog
+    option tcpka
+    timeout client 1h
+    default_backend privx_extender_service_nodes
+
+frontend privx_client_certificate_auth
+    bind *:8443
+    mode tcp
+    option tcplog
+    option tcpka
+    timeout client 1h
+    default_backend privx_client_certificate_auth_nodes
+
+# API Proxy: as in the official example the bind does NOT use accept-proxy;
+# PROXY protocol v2 is sent towards the Cores only (send-proxy-v2).
+frontend privx_api_proxy
+    bind *:20080
+    mode tcp
+    option tcplog
+    timeout client 8h
+    default_backend privx_api_proxy_nodes
+
+#---------------------------------------------------------------------
+# Backends
+#
+# PRODUCTION NOTES:
+# - "stick on src" on the native backends: stickiness by source IP. If clients
+#   come out of a single NAT they all land on one Core.
+# - maxconn 4000/3000: check in the load test against the expected peak.
+#---------------------------------------------------------------------
+backend privx_http_nodes
+    mode http
+    option httpchk GET /authorizer/api/v1/cas
+    balance roundrobin
+    server core01 __CORE_01_HOST__:80 check inter 30s
+    server core02 __CORE_02_HOST__:80 check inter 30s
+
+backend privx_https_nodes
+    mode http
+    option httpchk
+    http-check send meth GET uri /monitor-service/api/v1/instance/status ver HTTP/1.1 hdr Host privx
+    balance roundrobin
+    # UI websockets (web terminal, live monitor): upgraded connections only
+    timeout tunnel 1h
+    # cookie "route": name recognized by default by Carrier/Web Proxy/Extender
+    cookie route insert indirect nocache
+    # TLS verification of the Cores. The Cores' nginx certificate has the public FQDN
+    # as its SAN (PRIVX_DNS_NAMES in postinstall), so verifyhost = FQDN.
+    server core01 __CORE_01_HOST__:443 check inter 30s ssl verify required ca-file __CORE_CA_PEM__ sni str(__PRIVX_FQDN__) check-sni __PRIVX_FQDN__ verifyhost __PRIVX_FQDN__ cookie core01
+    server core02 __CORE_02_HOST__:443 check inter 30s ssl verify required ca-file __CORE_CA_PEM__ sni str(__PRIVX_FQDN__) check-sni __PRIVX_FQDN__ verifyhost __PRIVX_FQDN__ cookie core02
+    # Lab only, never the production default:
+    # server core01 __CORE_01_HOST__:443 check inter 30s ssl verify none cookie core01
+    # server core02 __CORE_02_HOST__:443 check inter 30s ssl verify none cookie core02
+
+backend privx_native_ssh_nodes
+    mode tcp
+    option tcpka
+    timeout server 1h
+    stick-table type ip size 1m expire 8h
+    stick on src
+    balance roundrobin
+    server core01 __CORE_01_HOST__:2222 check inter 30s
+    server core02 __CORE_02_HOST__:2222 check inter 30s
+
+backend privx_native_rdp_nodes
+    mode tcp
+    option tcpka
+    timeout server 1h
+    stick-table type ip size 1m expire 8h
+    stick on src
+    balance roundrobin
+    server core01 __CORE_01_HOST__:3389 check inter 30s
+    server core02 __CORE_02_HOST__:3389 check inter 30s
+
+backend privx_native_ssh_proxy_nodes
+    mode tcp
+    option tcpka
+    timeout server 1h
+    stick-table type ip size 1m expire 8h
+    stick on src
+    balance roundrobin
+    server core01 __CORE_01_HOST__:1080 check inter 30s
+    server core02 __CORE_02_HOST__:1080 check inter 30s
+
+backend privx_extender_service_nodes
+    mode tcp
+    option tcpka
+    timeout server 1h
+    balance roundrobin
+    server core01 __CORE_01_HOST__:2322 check inter 5s
+    server core02 __CORE_02_HOST__:2322 check inter 5s
+
+backend privx_client_certificate_auth_nodes
+    mode tcp
+    option tcpka
+    timeout server 1h
+    stick-table type ip size 1m expire 8h
+    stick on src
+    balance roundrobin
+    server core01 __CORE_01_HOST__:8443 check inter 30s
+    server core02 __CORE_02_HOST__:8443 check inter 30s
+
+backend privx_api_proxy_nodes
+    mode tcp
+    balance source
+    timeout server 8h
+    server core01 __CORE_01_HOST__:20080 check inter 5s send-proxy-v2
+    server core02 __CORE_02_HOST__:20080 check inter 5s send-proxy-v2

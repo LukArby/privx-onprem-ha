@@ -1,0 +1,48 @@
+# Certificates and private keys
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+
+# Backups and dumps
+*.dump
+*.bak
+*.sql.gz
+backup/
+
+# Secrets and environment
+.env
+.env.*
+secrets/
+*-secret*
+*-password*
+# exception: the script that generates the secrets is not a secret
+!scripts/gen-secrets.sh
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Ansible / automation
+*.retry
+
+# Variable files holding passwords (start from privx.env.example)
+privx.env
+privx.env.*
+!privx.env.example
+
+# Configs downloaded from the PrivX UI (they hold component credentials)
+*-config.toml
+configuration_files/
+
+# PrivX backups
+*.tar.gz
+*.sha256
+ci-certs/
