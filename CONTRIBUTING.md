@@ -12,7 +12,7 @@
 
 5. **Validation**: before pushing, run `scripts/validate-docs.sh` (it needs `shellcheck` for the full check) and make sure the CI pipeline passes.
 
-6. **Example IPs**: always use the `192.168.1.18x` IPs and the `privx-lab.local` FQDN as placeholders. Do not put real production IPs in the repo.
+6. **Example IPs**: always use the `192.0.2.18x` documentation IPs and the `privx-lab.local` FQDN as placeholders. Do not put real production IPs in the repo.
 
 7. **Scripts**: every script reads only `privx.env` through `scripts/lib/common.sh`; no hard-coded values, no interactive prompts, idempotent (safe to re-run), `set -euo pipefail`, shellcheck clean at warning level.
 
